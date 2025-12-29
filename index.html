@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Room Timeline Dashboard (Scheduler)</title>
+
+  <!-- DayPilot (Lite) CDN -->
+  <script src="https://cdn.daypilot.org/daypilot/daypilot-all.min.js"></script>
+
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    header{
+      display:flex; gap:12px; align-items:center; padding:10px 12px;
+      border-bottom: 1px solid #e5e7eb; position: sticky; top: 0; background: #fff; z-index: 10;
+      flex-wrap: wrap;
+    }
+    .btn { padding:8px 10px; border:1px solid #d1d5db; border-radius:8px; background:#fff; }
+    .btn:active { transform: translateY(1px); }
+    #dp { height: calc(100vh - 64px); }
+    .tag { font-size: 12px; color:#6b7280; }
+  </style>
+</head>
+
+<body>
+  <header>
+    <strong>Dashboard</strong>
+    <span class="tag">Oceana / Palmyrah / 6th — Room Booking Timeline</span>
+    <button class="btn" id="todayBtn">Today</button>
+    <button class="btn" id="monthBtn">This Month</button>
+    <button class="btn" id="next30Btn">Next 30 Days</button>
+    <button class="btn" id="addBtn">+ New Reservation</button>
+  </header>
+
+  <div id="dp"></div>
+
+  <script>
+    // ===== Scheduler init =====
+    const dp = new DayPilot.Scheduler("dp", {
+      // Timeline
+      startDate: DayPilot.Date.today().firstDayOfMonth(),
+      days: 31,
+      scale: "Day",
+      timeHeaders: [
+        { groupBy: "Month", format: "MMM yyyy" },
+        { groupBy: "Day", format: "ddd d" }
+      ],
+
+      // Resources
+      treeEnabled: true,
+      rowHeaderWidth: 260,
+      cellWidth: 36,
+      eventHeight: 28,
+
+      // Interactions
+      eventMoveHandling: "Update",
+      eventResizeHandling: "Update",
+      eventClickHandling: "Select",
+      timeRangeSelectedHandling: "Enabled",
+
+      // Highlight today
+      onBeforeCellRender: (args) => {
+        const isToday = args.cell.start.toString("yyyy-MM-dd") === DayPilot.Date.today().toString("yyyy-MM-dd");
+        if (isToday) args.cell.backColor = "#eef2ff";
+      },
+
+      // Create new reservation by selecting a range
+      onTimeRangeSelected: async (args) => {
+        const modal = await DayPilot.Modal.prompt("Guest name / Title:", "New Reservation");
+        dp.clearSelection();
+        if (!modal.result) return;
+
+        dp.events.add({
+          id: DayPilot.guid(),
+          text: modal.result,
+          start: args.start,
+          end: args.end,
+          resource: args.resource,
+          backColor: "#3b82f6",
+          borderColor: "#2563eb"
+        });
+      },
+
+      // Move / Resize
+      onEventMoved: (args) => {
+        console.log("MOVED:", args.e.id(), args.newStart.toString(), args.newEnd.toString(), args.newResource);
+        // TODO: sync to backend (Google Calendar API)
+      },
+      onEventResized: (args) => {
+        console.log("RESIZED:", args.e.id(), args.newStart.toString(), args.newEnd.toString());
+        // TODO: sync to backend (Google Calendar API)
+      },
+
+      // Double click edit title
+      eventDoubleClickHandling: "Update",
+      onEventDoubleClick: async (args) => {
+        const modal = await DayPilot.Modal.prompt("Edit title:", args.e.text());
+        if (!modal.result) return;
+        args.e.data.text = modal.result;
+        dp.events.update(args.e);
+      }
+    });
+
+    // ===== RESOURCES (แก้ให้ตรงชื่อห้องของคุณแล้ว) =====
+    dp.resources = [
+      {
+        name: "Oceana",
+        id: "oceana",
+        expanded: true,
+        children: [
+          { name: "Oceana 201", id: "Oceana-201" },
+          { name: "Oceana 202", id: "Oceana-202" },
+          { name: "Oceana 301", id: "Oceana-301" },
+          { name: "Oceana 302", id: "Oceana-302" },
+          { name: "Oceana B34", id: "Oceana-B34" },
+          { name: "Oceana A63", id: "Oceana-A63" }
+        ]
+      },
+      {
+        name: "Palmyrah",
+        id: "palmyrah",
+        expanded: true,
+        children: [
+          { name: "Palmyrah A102", id: "Palmyrah-A102" }
+        ]
+      },
+      {
+        name: "6th",
+        id: "sixth",
+        expanded: true,
+        children: [
+          { name: "6th 423", id: "6th-423" }
+        ]
+      }
+    ];
+
+    // ===== SAMPLE EVENTS (ตัวอย่างแถบการจอง) =====
+    const t = DayPilot.Date.today();
+    dp.events.list = [
+      {
+        id: "e1",
+        text: "Guest: Anna",
+        start: t.addDays(1),
+        end: t.addDays(4),
+        resource: "Oceana-201",
+        backColor: "#60a5fa",
+        borderColor: "#3b82f6"
+      },
+      {
+        id: "e2",
+        text: "Guest: Freida",
+        start: t.addDays(3),
+        end: t.addDays(10),
+        resource: "Oceana-302",
+        backColor: "#38bdf8",
+        borderColor: "#0ea5e9"
+      },
+      {
+        id: "e3",
+        text: "Blocked",
+        start: t.addDays(2),
+        end: t.addDays(3),
+        resource: "Palmyrah-A102",
+        backColor: "#9ca3af",
+        borderColor: "#6b7280"
+      },
+      {
+        id: "e4",
+        text: "Maintenance",
+        start: t.addDays(6),
+        end: t.addDays(8),
+        resource: "6th-423",
+        backColor: "#a78bfa",
+        borderColor: "#8b5cf6"
+      }
+    ];
+
+    dp.init();
+
+    // ===== Buttons =====
+    document.getElementById("todayBtn").addEventListener("click", () => {
+      dp.startDate = DayPilot.Date.today();
+      dp.days = 14;
+      dp.update();
+    });
+
+    document.getElementById("monthBtn").addEventListener("click", () => {
+      dp.startDate = DayPilot.Date.today().firstDayOfMonth();
+      dp.days = DayPilot.Date.today().daysInMonth();
+      dp.update();
+    });
+
+    document.getElementById("next30Btn").addEventListener("click", () => {
+      dp.startDate = DayPilot.Date.today();
+      dp.days = 30;
+      dp.update();
+    });
+
+    document.getElementById("addBtn").addEventListener("click", async () => {
+      const modal = await DayPilot.Modal.prompt("Guest name / Title:", "New Reservation");
+      if (!modal.result) return;
+
+      dp.events.add({
+        id: DayPilot.guid(),
+        text: modal.result,
+        start: DayPilot.Date.today().addDays(2),
+        end: DayPilot.Date.today().addDays(5),
+        resource: "Oceana-202",
+        backColor: "#f59e0b",
+        borderColor: "#d97706"
+      });
+    });
+  </script>
+</body>
+</html>
